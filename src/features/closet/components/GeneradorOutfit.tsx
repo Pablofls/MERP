@@ -1,11 +1,12 @@
 "use client";
-import { useState } from "react";
+import { useState, type Ref } from "react";
 import { cn } from "@/lib/utils";
 import { useHotkey } from "@/lib/hooks/useHotkey";
 import type { Prenda } from "@/lib/types";
 import { categoria } from "../lib/catalogo";
 import { NOMBRE_RANURA, RANURAS_PANEL, opcionesRanura, type Outfit, type Ranura } from "../lib/generarOutfit";
 import type { EstadoOutfit } from "../hooks/useOutfit";
+import type { EstadoFavoritos } from "../hooks/useFavoritos";
 import LienzoOutfit from "./LienzoOutfit";
 import ImagenPrenda from "./ImagenPrenda";
 
@@ -13,10 +14,20 @@ import ImagenPrenda from "./ImagenPrenda";
  * Estudio del outfit: el collage y, junto a él, una fila por prenda para cambiarla con las flechas y fijarla con
  * el candado. "Generar outfit" sortea de nuevo todo lo que no tenga candado.
  */
-export default function GeneradorOutfit({ prendas, estado }: { prendas: Prenda[]; estado: EstadoOutfit }) {
+export default function GeneradorOutfit({
+  prendas,
+  estado,
+  favoritos,
+}: {
+  prendas: Prenda[];
+  estado: EstadoOutfit;
+  favoritos: EstadoFavoritos;
+}) {
   const [resaltada, setResaltada] = useState<Ranura | null>(null);
   const { outfit, fijas, faltan, puede, generar, alternarFija, mover } = estado;
   const generarRef = useHotkey<HTMLButtonElement>("Generar", { disabled: !puede });
+  const favoritoRef = useHotkey<HTMLButtonElement>("Favorito", { disabled: !puede });
+  const esFavorito = favoritos.esFavorito(outfit);
 
   if (!puede) {
     return (
@@ -31,7 +42,15 @@ export default function GeneradorOutfit({ prendas, estado }: { prendas: Prenda[]
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-[minmax(0,1fr)_280px] items-start">
       <div className="space-y-3">
-        <LienzoOutfit outfit={outfit} resaltada={resaltada} />
+        <div className="relative">
+          <LienzoOutfit outfit={outfit} resaltada={resaltada} />
+          <BotonFavorito
+            ref={favoritoRef}
+            activo={esFavorito}
+            onClick={() => favoritos.alternarFavorito(outfit)}
+            className="absolute top-3 right-3 z-30"
+          />
+        </div>
         <button
           ref={generarRef}
           type="button"
@@ -151,6 +170,53 @@ function Candado({ fija, disabled, onClick }: { fija: boolean; disabled: boolean
         ) : (
           <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 1 1 9 0v3.75M3.75 21.75h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H3.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
         )}
+      </svg>
+    </button>
+  );
+}
+
+/** Corazón para guardar o quitar un outfit de favoritos. */
+export function BotonFavorito({
+  activo,
+  onClick,
+  className,
+  ref,
+}: {
+  activo: boolean;
+  onClick: () => void;
+  className?: string;
+  ref?: Ref<HTMLButtonElement>;
+}) {
+  return (
+    <button
+      ref={ref}
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      aria-pressed={activo}
+      aria-label={activo ? "Quitar de favoritos" : "Guardar en favoritos"}
+      title={activo ? "Quitar de favoritos" : "Guardar en favoritos"}
+      className={cn(
+        "w-9 h-9 rounded-full flex items-center justify-center bg-white/90 shadow-sm backdrop-blur transition-[color,transform] hover:scale-105 active:scale-95",
+        activo ? "text-rose-500" : "text-gray-400 hover:text-rose-500",
+        className,
+      )}
+    >
+      <svg
+        key={activo ? "si" : "no"}
+        className={cn("w-[18px] h-[18px]", activo && "animate-[favorito-pop_.3s_ease-out]")}
+        viewBox="0 0 24 24"
+        fill={activo ? "currentColor" : "none"}
+        stroke="currentColor"
+        strokeWidth={2}
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z"
+        />
       </svg>
     </button>
   );

@@ -2,7 +2,7 @@
 -- Las migraciones en supabase/migrations/ son el historial; este archivo es el resultado de aplicarlas todas.
 -- Actualizar en el mismo commit que cada migración nueva.
 --
--- Refleja hasta: 20261108_closet_tamano.sql (aplicadas 20261005 y 20261006; 20261007 es opcional).
+-- Refleja hasta: 20261203_closet_outfits.sql (aplicadas 20261005 y 20261006; 20261007 es opcional).
 -- Normalización: 4FN (clases + clase_dias), FKs compuestas (fk, user_id) para consistencia con RLS.
 --
 -- Las tablas base (materias, pendientes, habitos, registros_habito, eventos) se crearon antes de que el repo
@@ -251,6 +251,33 @@ create index idx_closet_prendas_user_created on closet_prendas (user_id, created
 -- Storage: bucket público `closet` (3 MB, image/png | image/webp). Políticas en storage.objects:
 -- insert/select/delete solo con bucket_id = 'closet' y primera carpeta = auth.uid(). Ver 20261107_closet.sql.
 
+-- Outfits favoritos (20261203, 4FN): la firma del outfit no se guarda, se deriva de sus filas hijas.
+create table closet_outfits (
+  id          uuid        primary key default gen_random_uuid(),
+  user_id     uuid        not null references auth.users (id) on delete cascade,
+  created_at  timestamptz not null default now(),
+  constraint closet_outfits_id_user_key unique (id, user_id)
+);
+create index idx_closet_outfits_user_created on closet_outfits (user_id, created_at desc);
+
+create table closet_outfit_prendas (
+  outfit_id  uuid not null,
+  user_id    uuid not null,
+  ranura     text not null,                                -- gorra | capa1 | capa2 | capa3 | bottom | calzado | accesorio
+  prenda_id  uuid not null,
+  constraint closet_outfit_prendas_pkey primary key (outfit_id, ranura),
+  constraint closet_outfit_prendas_prenda_key unique (outfit_id, prenda_id),
+  constraint closet_outfit_prendas_ranura_ck
+    check (ranura in ('gorra', 'capa1', 'capa2', 'capa3', 'bottom', 'calzado', 'accesorio')),
+  constraint closet_outfit_prendas_outfit_fk foreign key (outfit_id, user_id)
+    references closet_outfits (id, user_id) on delete cascade,
+  constraint closet_outfit_prendas_prenda_fk foreign key (prenda_id, user_id)
+    references closet_prendas (id, user_id) on delete cascade
+);
+create index idx_closet_outfit_prendas_prenda on closet_outfit_prendas (prenda_id);
+-- Trigger closet_outfit_prendas_borrar_incompleto (after delete, por fila): borra el outfit padre, así al borrar
+-- una prenda desaparecen completos los favoritos que la usaban. Ver 20261203_closet_outfits.sql.
+
 -- ── eventos (SIN USO en la app; tabla heredada de la fase 1, pendiente de decidir si se elimina) ──
 create table eventos (
   id              uuid primary key default gen_random_uuid(),
@@ -312,4 +339,8 @@ create policy "closet_grupos: lectura"         on closet_grupos         for sele
 create policy "closet_categorias: lectura"     on closet_categorias     for select to authenticated using (true);
 create policy "closet_categorias_top: lectura" on closet_categorias_top for select to authenticated using (true);
 create policy "closet_prendas: own rows"       on closet_prendas        for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+alter table closet_outfits        enable row level security;
+alter table closet_outfit_prendas enable row level security;
+create policy "closet_outfits: own rows"        on closet_outfits        for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "closet_outfit_prendas: own rows" on closet_outfit_prendas for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 -- closet_grupos, closet_categorias y closet_categorias_top: revoke insert, update, delete, truncate from anon, authenticated.

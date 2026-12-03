@@ -2,10 +2,12 @@
 import { useMemo, useState } from "react";
 import { usePrendas } from "@/features/closet/hooks/usePrendas";
 import { useOutfit } from "@/features/closet/hooks/useOutfit";
-import { RANURAS } from "@/features/closet/lib/generarOutfit";
+import { useFavoritos } from "@/features/closet/hooks/useFavoritos";
+import { RANURAS, firmaOutfit, type Outfit } from "@/features/closet/lib/generarOutfit";
 import { GRUPOS, grupoDe, type ClaveGrupo } from "@/features/closet/lib/catalogo";
 import GridPrendas from "@/features/closet/components/GridPrendas";
 import GeneradorOutfit from "@/features/closet/components/GeneradorOutfit";
+import GridFavoritos from "@/features/closet/components/GridFavoritos";
 import AgregarPrenda from "@/features/closet/components/AgregarPrenda";
 import DetallePrenda from "@/features/closet/components/DetallePrenda";
 import FiltroChips from "@/components/ui/FiltroChips";
@@ -17,13 +19,16 @@ import type { Prenda } from "@/lib/types";
 
 type Vista = "prendas" | "outfit";
 
+const FAVORITOS = "favoritos";
+
 export default function ClosetPage() {
   const { prendas, cargando, agregarPrenda, editarPrenda, eliminarPrenda } = usePrendas();
   const [agregando, setAgregando] = useState(false);
   const [seleccionada, setSeleccionada] = useState<Prenda | null>(null);
-  const [grupo, setGrupo] = useState<ClaveGrupo | null>(null);
+  const [grupo, setGrupo] = useState<ClaveGrupo | typeof FAVORITOS | null>(null);
   const [vista, setVista] = useState<Vista>("prendas");
   const estadoOutfit = useOutfit(prendas);
+  const estadoFavoritos = useFavoritos(prendas);
   const agregarHotkeyRef = useHotkey<HTMLButtonElement>("Agregar");
   const enOutfit = useMemo(
     () => new Set(RANURAS.map((r) => estadoOutfit.outfit[r]?.id).filter((id): id is string => !!id)),
@@ -33,7 +38,13 @@ export default function ClosetPage() {
   const opcionesFiltro = [
     { id: null, label: "Todo" },
     ...GRUPOS.filter((g) => prendas.some((p) => grupoDe(p.categoria) === g.clave)).map((g) => ({ id: g.clave, label: g.nombre })),
+    { id: FAVORITOS, label: "Favoritos" },
   ];
+
+  const cargarFavorito = (o: Outfit) => {
+    estadoOutfit.cargar(o);
+    setVista("outfit"); // en móvil muestra el outfit; en escritorio ambos están a la vista
+  };
 
   return (
     <div className="max-w-[1640px] mx-auto px-4 lg:px-8 pt-6 pb-6 space-y-4">
@@ -95,21 +106,35 @@ export default function ClosetPage() {
             </div>
           ) : (
             <div className="space-y-4">
-              <FiltroChips opciones={opcionesFiltro} valor={grupo} onChange={(id) => setGrupo(id as ClaveGrupo | null)} atajos />
-              <GridPrendas
-                prendas={prendas}
-                grupo={grupo}
-                onSeleccionar={setSeleccionada}
-                enOutfit={enOutfit}
-                onAlternarOutfit={estadoOutfit.puede ? estadoOutfit.alternarPrenda : undefined}
+              <FiltroChips
+                opciones={opcionesFiltro}
+                valor={grupo}
+                onChange={(id) => setGrupo(id as ClaveGrupo | typeof FAVORITOS | null)}
+                atajos
               />
+              {grupo === FAVORITOS ? (
+                <GridFavoritos
+                  favoritos={estadoFavoritos.favoritos}
+                  firmaActual={firmaOutfit(estadoOutfit.outfit)}
+                  onCargar={cargarFavorito}
+                  onQuitar={estadoFavoritos.alternarFavorito}
+                />
+              ) : (
+                <GridPrendas
+                  prendas={prendas}
+                  grupo={grupo}
+                  onSeleccionar={setSeleccionada}
+                  enOutfit={enOutfit}
+                  onAlternarOutfit={estadoOutfit.puede ? estadoOutfit.alternarPrenda : undefined}
+                />
+              )}
             </div>
           )}
         </section>
 
         <aside className={cn("lg:sticky lg:top-6 space-y-3", vista !== "outfit" && "hidden lg:block")}>
           <h2 className="hidden lg:block text-xs font-semibold text-gray-500 uppercase tracking-wide">Outfit</h2>
-          <GeneradorOutfit prendas={prendas} estado={estadoOutfit} />
+          <GeneradorOutfit prendas={prendas} estado={estadoOutfit} favoritos={estadoFavoritos} />
         </aside>
       </div>
 

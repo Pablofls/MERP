@@ -7,6 +7,7 @@ import {
   faltantesOutfit,
   generarOutfit,
   moverRanura,
+  normalizarOutfit,
   type Outfit,
   type Ranura,
 } from "../lib/generarOutfit";
@@ -14,7 +15,7 @@ import {
 /**
  * Estado del outfit en pantalla: se arma al azar (respetando los candados) o a mano, prenda por prenda.
  * Los candados son por prenda; al cambiar a mano una ranura con candado, el candado pasa a la nueva prenda.
- * Nada se guarda.
+ * Los favoritos se guardan aparte (useFavoritos); `cargar` pone uno en pantalla.
  */
 export function useOutfit(prendas: Prenda[]) {
   const [outfit, setOutfit] = useState<Outfit>({});
@@ -74,7 +75,9 @@ export function useOutfit(prendas: Prenda[]) {
 
   const alternarPrenda = useCallback((p: Prenda) => setOutfit(alternarEnOutfit(vigente, p)), [vigente]);
 
-  return { outfit: vigente, fijas, faltan, puede, generar, alternarFija, mover, alternarPrenda };
+  const cargar = useCallback((o: Outfit) => setOutfit(normalizarOutfit(o)), []);
+
+  return { outfit: vigente, fijas, faltan, puede, generar, alternarFija, mover, alternarPrenda, cargar };
 }
 
 export type EstadoOutfit = ReturnType<typeof useOutfit>;
