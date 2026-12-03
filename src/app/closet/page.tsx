@@ -1,8 +1,10 @@
 "use client";
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { usePrendas } from "@/features/closet/hooks/usePrendas";
 import { useOutfit } from "@/features/closet/hooks/useOutfit";
-import { useFavoritos } from "@/features/closet/hooks/useFavoritos";
+import { useFavoritos, usosEnFavoritos } from "@/features/closet/hooks/useFavoritos";
+import { useViajes } from "@/features/closet/hooks/useViajes";
 import { RANURAS, firmaOutfit, type Outfit } from "@/features/closet/lib/generarOutfit";
 import { GRUPOS, grupoDe, type ClaveGrupo } from "@/features/closet/lib/catalogo";
 import GridPrendas from "@/features/closet/components/GridPrendas";
@@ -10,6 +12,9 @@ import GeneradorOutfit from "@/features/closet/components/GeneradorOutfit";
 import GridFavoritos from "@/features/closet/components/GridFavoritos";
 import AgregarPrenda from "@/features/closet/components/AgregarPrenda";
 import DetallePrenda from "@/features/closet/components/DetallePrenda";
+import NuevoViaje from "@/features/closet/components/NuevoViaje";
+import TarjetasViajes from "@/features/closet/components/TarjetasViajes";
+import IconoMaleta from "@/features/closet/components/IconoMaleta";
 import FiltroChips from "@/components/ui/FiltroChips";
 import EmptyState from "@/components/ui/EmptyState";
 import Skeleton from "@/components/ui/Skeleton";
@@ -30,6 +35,11 @@ export default function ClosetPage() {
   const estadoOutfit = useOutfit(prendas);
   const estadoFavoritos = useFavoritos(prendas);
   const agregarHotkeyRef = useHotkey<HTMLButtonElement>("Agregar");
+  const viajeHotkeyRef = useHotkey<HTMLButtonElement>("Viaje");
+  const router = useRouter();
+  const { viajes, crearViaje } = useViajes();
+  const [creandoViaje, setCreandoViaje] = useState(false);
+  const usosFavoritos = useMemo(() => usosEnFavoritos(estadoFavoritos.favoritos), [estadoFavoritos.favoritos]);
   const enOutfit = useMemo(
     () => new Set(RANURAS.map((r) => estadoOutfit.outfit[r]?.id).filter((id): id is string => !!id)),
     [estadoOutfit.outfit],
@@ -56,18 +66,31 @@ export default function ClosetPage() {
             {prendas.length} {prendas.length === 1 ? "prenda" : "prendas"}
           </p>
         </div>
-        <button
-          ref={agregarHotkeyRef}
-          onClick={() => setAgregando(true)}
-          data-tutorial-id="btn-agregar-prenda"
-          className="flex items-center gap-1.5 bg-blue-900 text-white text-xs font-medium px-3 py-1.5 rounded-md hover:bg-blue-800 transition-colors"
-        >
-          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-          </svg>
-          Agregar
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            ref={viajeHotkeyRef}
+            onClick={() => setCreandoViaje(true)}
+            title="Arma una maleta y genera outfits solo con lo que llevas"
+            className="flex items-center gap-1.5 border border-gray-200 bg-white text-gray-700 text-xs font-medium px-3 py-1.5 rounded-md hover:border-gray-300 hover:text-gray-900 transition-colors"
+          >
+            <IconoMaleta className="w-3.5 h-3.5" />
+            Viaje
+          </button>
+          <button
+            ref={agregarHotkeyRef}
+            onClick={() => setAgregando(true)}
+            data-tutorial-id="btn-agregar-prenda"
+            className="flex items-center gap-1.5 bg-blue-900 text-white text-xs font-medium px-3 py-1.5 rounded-md hover:bg-blue-800 transition-colors"
+          >
+            <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            Agregar
+          </button>
+        </div>
       </div>
+
+      <TarjetasViajes viajes={viajes} prendas={prendas} onNuevo={() => setCreandoViaje(true)} />
 
       {/* Móvil: prendas u outfit */}
       <div className="grid grid-cols-2 gap-1 p-1 bg-gray-100 rounded-lg lg:hidden">
@@ -139,6 +162,17 @@ export default function ClosetPage() {
       </div>
 
       <AgregarPrenda open={agregando} onClose={() => setAgregando(false)} onGuardar={agregarPrenda} />
+      <NuevoViaje
+        open={creandoViaje}
+        onClose={() => setCreandoViaje(false)}
+        prendas={prendas}
+        usosFavoritos={usosFavoritos}
+        onCrear={crearViaje}
+        onCreado={(id) => {
+          setCreandoViaje(false);
+          router.push(`/closet/viaje/${id}`);
+        }}
+      />
       <DetallePrenda
         prenda={seleccionada}
         onClose={() => setSeleccionada(null)}

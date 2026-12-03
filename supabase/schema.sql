@@ -2,7 +2,7 @@
 -- Las migraciones en supabase/migrations/ son el historial; este archivo es el resultado de aplicarlas todas.
 -- Actualizar en el mismo commit que cada migración nueva.
 --
--- Refleja hasta: 20261203_closet_outfits.sql (aplicadas 20261005 y 20261006; 20261007 es opcional).
+-- Refleja hasta: 20261204_closet_viajes.sql (aplicadas 20261005 y 20261006; 20261007 es opcional).
 -- Normalización: 4FN (clases + clase_dias), FKs compuestas (fk, user_id) para consistencia con RLS.
 --
 -- Las tablas base (materias, pendientes, habitos, registros_habito, eventos) se crearon antes de que el repo
@@ -278,6 +278,31 @@ create index idx_closet_outfit_prendas_prenda on closet_outfit_prendas (prenda_i
 -- Trigger closet_outfit_prendas_borrar_incompleto (after delete, por fila): borra el outfit padre, así al borrar
 -- una prenda desaparecen completos los favoritos que la usaban. Ver 20261203_closet_outfits.sql.
 
+-- Viajes (20261204, 4FN): la maleta solo referencia prendas del closet; borrar el viaje no toca el closet.
+create table closet_viajes (
+  id          uuid        primary key default gen_random_uuid(),
+  user_id     uuid        not null references auth.users (id) on delete cascade,
+  nombre      text        not null,
+  dias        smallint    not null,
+  created_at  timestamptz not null default now(),
+  constraint closet_viajes_id_user_key unique (id, user_id),
+  constraint closet_viajes_nombre_ck check (char_length(btrim(nombre)) between 1 and 60),
+  constraint closet_viajes_dias_ck check (dias between 1 and 60)
+);
+create index idx_closet_viajes_user_created on closet_viajes (user_id, created_at desc);
+
+create table closet_viaje_prendas (
+  viaje_id   uuid not null,
+  user_id    uuid not null,
+  prenda_id  uuid not null,
+  constraint closet_viaje_prendas_pkey primary key (viaje_id, prenda_id),
+  constraint closet_viaje_prendas_viaje_fk foreign key (viaje_id, user_id)
+    references closet_viajes (id, user_id) on delete cascade,
+  constraint closet_viaje_prendas_prenda_fk foreign key (prenda_id, user_id)
+    references closet_prendas (id, user_id) on delete cascade
+);
+create index idx_closet_viaje_prendas_prenda on closet_viaje_prendas (prenda_id);
+
 -- ── eventos (SIN USO en la app; tabla heredada de la fase 1, pendiente de decidir si se elimina) ──
 create table eventos (
   id              uuid primary key default gen_random_uuid(),
@@ -343,4 +368,8 @@ alter table closet_outfits        enable row level security;
 alter table closet_outfit_prendas enable row level security;
 create policy "closet_outfits: own rows"        on closet_outfits        for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "closet_outfit_prendas: own rows" on closet_outfit_prendas for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+alter table closet_viajes         enable row level security;
+alter table closet_viaje_prendas  enable row level security;
+create policy "closet_viajes: own rows"         on closet_viajes         for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "closet_viaje_prendas: own rows"  on closet_viaje_prendas  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 -- closet_grupos, closet_categorias y closet_categorias_top: revoke insert, update, delete, truncate from anon, authenticated.

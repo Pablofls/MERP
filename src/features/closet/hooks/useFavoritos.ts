@@ -108,4 +108,14 @@ export function useFavoritos(prendas: Prenda[]) {
   return { favoritos, cargando, esFavorito, alternarFavorito };
 }
 
+/** En cuántos favoritos aparece cada prenda (id → veces). */
+export function usosEnFavoritos(favoritos: OutfitFavorito[]): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const f of favoritos) for (const r of RANURAS) {
+    const id = f.outfit[r]?.id;
+    if (id) m.set(id, (m.get(id) ?? 0) + 1);
+  }
+  return m;
+}
+
 export type EstadoFavoritos = ReturnType<typeof useFavoritos>;

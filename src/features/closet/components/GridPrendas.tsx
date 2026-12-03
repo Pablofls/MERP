@@ -14,10 +14,27 @@ interface Props {
   enOutfit?: Set<string>;
   /** Pone o quita la prenda del outfit */
   onAlternarOutfit?: (p: Prenda) => void;
+  /** Qué hace el botón de la esquina (y la tecla E): editar la prenda o sacarla de la maleta. Llama a onSeleccionar. */
+  accion?: Accion;
 }
 
+type Accion = "editar" | "sacar";
+
+const ACCIONES: Record<Accion, { texto: string; titulo: (nombre: string) => string; icono: string }> = {
+  editar: {
+    texto: "Editar",
+    titulo: (n) => `Editar ${n}`,
+    icono: "m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Z",
+  },
+  sacar: {
+    texto: "Sacar",
+    titulo: (n) => `Sacar ${n} de la maleta (sigue en tu closet)`,
+    icono: "M6 18 18 6M6 6l12 12",
+  },
+};
+
 /** Prendas agrupadas por categoría (orden del catálogo), una fila deslizable por categoría. */
-export default function GridPrendas({ prendas, grupo, onSeleccionar, enOutfit, onAlternarOutfit }: Props) {
+export default function GridPrendas({ prendas, grupo, onSeleccionar, enOutfit, onAlternarOutfit, accion = "editar" }: Props) {
   const secciones = CATEGORIAS.filter((c) => !grupo || c.grupo === grupo)
     .map((c) => ({ c, items: prendas.filter((p) => p.categoria === c.clave) }))
     .filter((s) => s.items.length > 0);
@@ -37,6 +54,7 @@ export default function GridPrendas({ prendas, grupo, onSeleccionar, enOutfit, o
               enOutfit={!!enOutfit?.has(p.id)}
               onSeleccionar={() => onSeleccionar(p)}
               onAlternarOutfit={onAlternarOutfit && (() => onAlternarOutfit(p))}
+              accion={accion}
             />
           ))}
         </Fila>
@@ -155,13 +173,16 @@ function Tarjeta({
   enOutfit,
   onSeleccionar,
   onAlternarOutfit,
+  accion,
 }: {
   prenda: Prenda;
   enOutfit: boolean;
   onSeleccionar: () => void;
   onAlternarOutfit?: () => void;
+  accion: Accion;
 }) {
   const nombre = prenda.nombre || "la prenda";
+  const a = ACCIONES[accion];
   return (
     <div className="group/tarjeta relative shrink-0 snap-start w-28 sm:w-36 2xl:w-40">
       <button
@@ -177,8 +198,8 @@ function Tarjeta({
         aria-pressed={onAlternarOutfit ? enOutfit : undefined}
         title={
           onAlternarOutfit
-            ? `${enOutfit ? `Quitar ${nombre} del outfit` : `Poner ${nombre} en el outfit`} · E para editar`
-            : `Editar ${nombre}`
+            ? `${enOutfit ? `Quitar ${nombre} del outfit` : `Poner ${nombre} en el outfit`} · E: ${a.texto.toLowerCase()}`
+            : a.titulo(nombre)
         }
         className={cn(
           "block w-full aspect-square rounded-2xl bg-stone-100 hover:bg-stone-200/70 p-3 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-900",
@@ -202,13 +223,13 @@ function Tarjeta({
           type="button"
           onClick={onSeleccionar}
           tabIndex={-1}
-          title="Editar prenda (E)"
+          title={`${a.titulo(nombre)} (E)`}
           className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-gray-700 shadow-sm transition-all hover:text-gray-900 md:opacity-0 md:group-hover/tarjeta:opacity-100 md:group-focus-within/tarjeta:opacity-100"
         >
           <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Z" />
+            <path strokeLinecap="round" strokeLinejoin="round" d={a.icono} />
           </svg>
-          Editar
+          {a.texto}
         </button>
       )}
     </div>
