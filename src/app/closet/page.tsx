@@ -37,8 +37,8 @@ export default function ClosetPage() {
 
   const opcionesFiltro = [
     { id: null, label: "Todo" },
-    ...GRUPOS.filter((g) => prendas.some((p) => grupoDe(p.categoria) === g.clave)).map((g) => ({ id: g.clave, label: g.nombre })),
     { id: FAVORITOS, label: "Favoritos" },
+    ...GRUPOS.filter((g) => prendas.some((p) => grupoDe(p.categoria) === g.clave)).map((g) => ({ id: g.clave, label: g.nombre })),
   ];
 
   const cargarFavorito = (o: Outfit) => {
